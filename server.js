@@ -62,7 +62,7 @@ http.createServer((req,res)=>{
         const {message,image,mimeType}=JSON.parse(body);
         let parts=[{text:message||"Describe this image"}];
         if(image)parts.push({inline_data:{mime_type:mimeType||"image/jpeg",data:image}});
-        let r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite:generateContent?key=${API_KEY}`,{
+        let r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${API_KEY}`,{
           method:"POST",headers:{"Content-Type":"application/json"},
           body:JSON.stringify({contents:[{parts}]})
         });
