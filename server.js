@@ -17,7 +17,7 @@ input{flex:1;padding:14px;border-radius:25px;border:1px solid #334155;background
 button{padding:0 22px;border:0;border-radius:25px;background:#38bdf8;font-weight:bold}
 </style></head><body>
 <header><h1>EMMY AI</h1><p>POWERING THE FUTURE</p></header>
-<div id="chat"><div class="msg bot">Hello Emmanuel, I am EMMY AI. Ask me anything.</div></div>
+<div id="chat"><div class="msg bot">Hello, I am EMMY AI. Ask me anything.</div></div>
 <form id="f"><input id="i" placeholder="Message EMMY AI..."><button>Send</button></form>
 <script>
 const chat=document.getElementById('chat'),f=document.getElementById('f'),i=document.getElementById('i');
