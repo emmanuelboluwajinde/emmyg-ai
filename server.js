@@ -3,7 +3,9 @@ const PORT = process.env.PORT || 3000;
 const API_KEY = process.env.GEMINI_API_KEY;
 const html = `<!DOCTYPE html>
 <html><head><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>EMMY AI</title>
+<title>EMMY AI</title><link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg">
+<meta name="theme-color" content="#7c3aed">
 <style>
 *{margin:0;box-sizing:border-box;font-family:Arial}
 body{background:#050a1f;color:#fff;height:100vh;display:flex;flex-direction:column}
@@ -26,7 +28,8 @@ f.onsubmit=async e=>{e.preventDefault();let text=i.value.trim();if(!text)return;
 try{let r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text})});
 let data=await r.json();load.textContent=data.reply}catch(err){load.textContent='Error: '+err.message}};
 </script></body></html>`;
-http.createServer(async (req, res) => {
+http.createServer(async (req, res) => {if(req.url==="/manifest.json"){res.writeHead(200,{"Content-Type":"application/manifest+json"});return res.end(require("fs").readFileSync("manifest.json"));}
+if(req.url==="/icon.svg"){res.writeHead(200,{"Content-Type":"image/svg+xml"});return res.end(require("fs").readFileSync("icon.svg"));}
   if (req.url === "/api/chat" && req.method === "POST") {
     let body = "";
     req.on("data", c => body += c);
