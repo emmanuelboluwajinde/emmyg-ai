@@ -18,6 +18,7 @@ p{color:#94a3b8;font-size:12px;letter-spacing:2px}
 .card h2{color:#38bdf8;letter-spacing:2px;margin-bottom:6px}
 .card input{width:100%;padding:14px;margin-top:12px;border-radius:14px;border:1px solid #334155;background:#020617;color:#fff}
 .card button{width:100%;padding:14px;margin-top:16px;border:0;border-radius:14px;background:#7c3aed;color:#fff;font-weight:bold;font-size:16px}
+#switch{background:none;color:#38bdf8;font-size:14px;margin-top:10px}
 #chat{flex:1;overflow:auto;padding:15px;display:flex;flex-direction:column;gap:10px}
 .msg{max-width:80%;padding:12px;border-radius:18px;white-space:pre-wrap;word-wrap:break-word}
 .user{align-self:flex-end;background:#2563eb}.bot{align-self:flex-start;background:#1e293b}
@@ -34,11 +35,12 @@ form button{padding:0 14px;height:48px;border:0;border-radius:25px;background:#3
 #voice.off{background:#334155}
 </style></head><body>
 <div id="login"><div class="card">
-<h2>EMMY AI</h2><p>SIGN IN TO CONTINUE</p>
-<input id="name" placeholder="Your name">
+<h2>EMMY AI</h2><p id="subtitle">SIGN IN TO CONTINUE</p>
+<input id="name" placeholder="Your name" style="display:none">
 <input id="email" type="email" placeholder="Email address">
 <input id="pass" type="password" placeholder="Password">
 <button id="signin">Sign In</button>
+<button id="switch">New here? Create account</button>
 </div></div>
 <header><h1>EMMY AI</h1><p>POWERING THE FUTURE</p><button id="logout">Logout</button></header>
 <div id="chat"><div class="msg bot" id="welcome">Hello, I am EMMY AI. Ask me anything, or upload an image.</div></div>
@@ -56,7 +58,7 @@ form button{padding:0 14px;height:48px;border:0;border-radius:25px;background:#3
 const chat=document.getElementById('chat'),f=document.getElementById('f'),i=document.getElementById('msg');
 const file=document.getElementById('file'),preview=document.getElementById('preview'),pimg=document.getElementById('pimg');
 const loginEl=document.getElementById('login'),welcomeEl=document.getElementById('welcome');
-let imageData=null,imageType=null,lastImage=null,lastType=null,history=[],voiceOn=false;
+let imageData=null,imageType=null,lastImage=null,lastType=null,history=[],voiceOn=false,signUpMode=false;
 document.getElementById('plus').onclick=()=>file.click();
 document.getElementById('voice').onclick=e=>{voiceOn=!voiceOn;e.target.textContent=voiceOn?'Voice On':'Voice Off';e.target.className=voiceOn?'':'off';if(!voiceOn)speechSynthesis.cancel()};
 document.getElementById('mic').onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){alert('Voice input does not work in this browser. Please try Chrome.');return}let rec=new SR();rec.lang='en-NG';rec.onresult=e=>{i.value=e.results[0][0].transcript};rec.start()};
@@ -68,11 +70,12 @@ function addDownload(box,img){let a=document.createElement('a');a.className='dl'
 const sb=supabase.createClient('https://rhxhqevrqrnnietrazua.supabase.co','sb_publishable_I9ZFEII-71aVa-L1Nwm73A_GAzkcRe7');
 let currentUser=null,lastSaved='';
 async function loadChats(){let q=await sb.from('chats').select('data').eq('user_id',currentUser.id).maybeSingle();if(q.data&&Array.isArray(q.data.data)&&q.data.data.length){history=q.data.data;chat.innerHTML='';history.forEach(m=>add(m.text,m.role=='user'?'user':'bot'));lastSaved=JSON.stringify(history)}}
-async function saveChats(){if(!currentUser)return;let cur=JSON.stringify(history);if(cur==lastSaved)return;lastSaved=cur;await sb.from('chats').upsert({user_id:currentUser.id,data:history,[STRIPPED] Date().toISOString()})}
+async function saveChats(){if(!currentUser)return;let cur=JSON.stringify(history);if(cur==lastSaved)return;lastSaved=cur;await sb.from('chats').upsert({user_id:currentUser.id,data:history})}
 setInterval(saveChats,3000);
-async function showApp(user){currentUser=user;loginEl.style.display='none';let nm=(user.user_metadata&&user.user_metadata.name)||user.email;welcomeEl.textContent='Hello '+nm+', I am EMMY AI. Ask me anything, or upload an image.';await loadChats()}
+async function showApp(user){currentUser=user;loginEl.style.display='none';let nm=user.email;if(user.user_metadata&&user.user_metadata.name)nm=user.user_metadata.name;welcomeEl.textContent='Hello '+nm+', I am EMMY AI. Ask me anything, or upload an image.';await loadChats()}
 sb.auth.getSession().then(r=>{if(r.data.session)showApp(r.data.session.user);else loginEl.style.display='flex'});
-document.getElementById('signin').onclick=async()=>{let name=document.getElementById('name').value.trim(),email=document.getElementById('email').value.trim(),pass=document.getElementById('pass').value;if(!email.includes('@')||pass.length<6){alert('Enter a correct email and a password of 6 characters or more');return}let r=await sb.auth.signInWithPassword({email:email,password:pass});if(r.error){r=await sb.auth.signUp({email:email,password:pass,options:{data:{name:name}}});if(r.error){alert(r.error.message);return}if(r.data.user&&r.data.user.identities&&r.data.user.identities.length==0){alert('Wrong password for this email');return}if(!r.data.session){alert('Account created. Check your email to confirm, then sign in again.');return}}showApp(r.data.session.user)};
+document.getElementById('switch').onclick=()=>{signUpMode=!signUpMode;document.getElementById('name').style.display=signUpMode?'block':'none';document.getElementById('signin').textContent=signUpMode?'Create Account':'Sign In';document.getElementById('subtitle').textContent=signUpMode?'CREATE YOUR ACCOUNT':'SIGN IN TO CONTINUE';document.getElementById('switch').textContent=signUpMode?'Already have an account? Sign in':'New here? Create account'};
+document.getElementById('signin').onclick=async()=>{let name=document.getElementById('name').value.trim();let email=document.getElementById('email').value.trim();let pass=document.getElementById('pass').value;if(!email.includes('@')||pass.length<6){alert('Enter a correct email and a password of 6 characters or more');return}let r;if(signUpMode){if(!name){alert('Enter your name');return}let meta={};meta.name=name;r=await sb.auth.signUp({email:email,password:pass,options:{data:[STRIPPED] wrong. Try again.');return}showApp(r.data.session.user)};
 document.getElementById('logout').onclick=async()=>{await saveChats();await sb.auth.signOut();location.reload()};
 f.onsubmit=async e=>{e.preventDefault();let text=i.value.trim();if(!text&&!imageData)return;if(!text)text='Describe this image';
 let sendImg=imageData,sendType=imageType;
