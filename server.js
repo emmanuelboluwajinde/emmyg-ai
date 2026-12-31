@@ -110,8 +110,7 @@ http.createServer((req,res)=>{
         if(!API_KEY)return res.end(JSON.stringify({reply:"Add GEMINI_API_KEY for Render first."}));
         let contents=(history||[]).slice(-20).map(h=>({role:h.role==="model"?"model":"user",parts:[{text:h.text}]}));
         let parts=[{text:text}];
-        if(image){parts.push({inline_data:{mime_type:mimeType||"image/jpeg",data:[STRIPPED]
-        contents.push({role:"user",parts:parts});
+                if (image) { parts.push({ inline_data: { mime_type: mimeType || "image/jpeg", data: image } }); }        contents.push({ role: "user", parts: parts });
         let r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + API_KEY,{
           method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:contents})
         });
