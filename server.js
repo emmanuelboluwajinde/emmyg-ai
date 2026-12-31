@@ -7,6 +7,7 @@ const html = `<!DOCTYPE html>
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon.svg">
 <meta name="theme-color" content="#7c3aed">
+<meta name="monetag" content="d2e63188b3f4f4d0f4539026008acd99">
 <style>
 *{margin:0;box-sizing:border-box;font-family:Arial}
 body{background:#050a1f;color:#fff;height:100vh;display:flex;flex-direction:column}
