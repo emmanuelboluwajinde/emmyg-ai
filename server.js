@@ -1,7 +1,6 @@
 const http = require("http");
 const PORT = process.env.PORT || 3000;
 const API_KEY = process.env.GEMINI_API_KEY;
-
 const html = `<!DOCTYPE html>
 <html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>EMMY AI</title>
@@ -53,47 +52,45 @@ if(data.image){let im=document.createElement('img');im.src=data.image;load.box.p
 history.push({role:'user',text:text});history.push({role:'model',text:data.reply||'I edited the image.'});history=history.slice(-20);
 }catch(err){load.text.textContent='Error: '+err.message}};
 </script></body></html>`;
-
 const manifest = JSON.stringify({name:"EmmyG AI",short_name:"EmmyG",start_url:"/",display:"standalone",background_color:"#050a1f",theme_color:"#7c3aed",icons:[{src:"/icon.svg",sizes:"any",type:"image/svg+xml",purpose:"any"}]});
 const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="20" fill="#7c3aed"/><text x="50" y="68" font-size="55" text-anchor="middle">🤖</text></svg>`;
-
 async function cloudflareImage(prompt, image) {
   const id = process.env.CF_ACCOUNT_ID;
   const token = process.env.CF_API_TOKEN;
   if (!id || !token) throw new Error("Add CF_ACCOUNT_ID and CF_API_TOKEN for Render");
-  const fresh = /\b(draw|generate|create image)\b/i.test(prompt);
+  const fresh = /\b(draw|generate|create)\b/i.test(prompt);
   if (image && !fresh) {
     const form = new FormData();
     form.append("prompt", prompt + ". Keep the same person, face, clothes and text, only do the requested change.");
     form.append("input_image_0", new Blob([Buffer.from(image, "base64")], { type: "image/jpeg" }), "image.jpg");
     form.append("width", "768");
     form.append("height", "768");
-    const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${id}/ai/run/@cf/black-forest-labs/flux-2-klein-4b`, {
+    const r = await fetch("https://api.cloudflare.com/client/v4/accounts/" + id + "/ai/run/@cf/black-forest-labs/flux-2-klein-4b", {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: "Bearer " + token },
       body: form
     });
     const type = r.headers.get("content-type") || "";
     if (!r.ok) throw new Error("Cloudflare: " + (await r.text()).slice(0, 300));
     if (type.includes("json")) {
       const data = await r.json();
-      const img = data.result?.image || data.image;
+      const img = data.result && data.result.image ? data.result.image : data.image;
       if (!img) throw new Error("Cloudflare: " + JSON.stringify(data).slice(0, 300));
       return img.startsWith("data:") ? img : "data:image/jpeg;base64," + img;
     }
     const buf = Buffer.from(await r.arrayBuffer());
-    return `data:${type.split(";")[0] || "image/png"};base64,` + buf.toString("base64");
+    return "data:" + (type.split(";")[0] || "image/png") + ";base64," + buf.toString("base64");
   }
-  const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${id}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
+  const safePrompt = "Family-friendly, fully clothed, safe for work image: " + prompt;
+  const r = await fetch("https://api.cloudflare.com/client/v4/accounts/" + id + "/ai/run/@cf/black-forest-labs/flux-1-schnell", {
     method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt, steps: 4 })
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt: safePrompt, steps: 4 })
   });
   const data = await r.json();
-  if (!r.ok || !data.result?.image) throw new Error("Cloudflare: " + JSON.stringify(data).slice(0, 300));
+  if (!r.ok || !data.result || !data.result.image) throw new Error("Cloudflare: " + JSON.stringify(data).slice(0, 300));
   return "data:image/jpeg;base64," + data.result.image;
 }
-
 http.createServer((req,res)=>{
   if(req.url==="/manifest.json"){res.writeHead(200,{"Content-Type":"application/json"});return res.end(manifest)}
   if(req.url==="/icon.svg"){res.writeHead(200,{"Content-Type":"image/svg+xml"});return res.end(icon)}
@@ -102,25 +99,26 @@ http.createServer((req,res)=>{
     req.on("end",async()=>{
       res.writeHead(200,{"Content-Type":"application/json"});
       try{
-        const {message,image,mimeType,history}=JSON.parse(body);
+        const parsed=JSON.parse(body);
+        const message=parsed.message, image=parsed.image, mimeType=parsed.mimeType, history=parsed.history;
         const text=message||"Describe this image";
-        const wantsEdit=/\b(edit|change|remove|replace|add|make|turn|background|draw|generate|create image)\b/i.test(text);
-        if(wantsEdit&&(image||/draw|generate|create image/i.test(text))){
+        const wantsEdit=/\b(edit|change|remove|replace|add|make|turn|background|draw|generate|create)\b/i.test(text);
+        if(wantsEdit&&(image||/draw|generate|create/i.test(text))){
           const outImage=await cloudflareImage(text,image);
           return res.end(JSON.stringify({reply:"Done 🎨",image:outImage}));
         }
         if(!API_KEY)return res.end(JSON.stringify({reply:"Add GEMINI_API_KEY for Render first."}));
         let contents=(history||[]).slice(-20).map(h=>({role:h.role==="model"?"model":"user",parts:[{text:h.text}]}));
-        let parts=[{text}];
-                if(image)parts.push({inline_data:{mime_type:mimeType||"image/jpeg",data:[STRIPPED]
-        contents.push({role:"user",parts});
-        let r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${API_KEY}`,{
-          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents})
+        let parts=[{text:text}];
+        if(image){parts.push({inline_data:{mime_type:mimeType||"image/jpeg",data:[STRIPPED]
+        contents.push({role:"user",parts:parts});
+        let r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + API_KEY,{
+          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:contents})
         });
         let data=await r.json();
-        let outParts=data.candidates?.[0]?.content?.parts||[];
-        let reply=outParts.map(p=>p.text||"").join("")||data.error?.message||"No reply from Gemini";
-        res.end(JSON.stringify({reply,image:null}));
+        let outParts=(data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+        let reply=outParts.map(p=>p.text||"").join("")||(data.error && data.error.message)||"No reply from Gemini";
+        res.end(JSON.stringify({reply:reply,image:null}));
       }catch(err){res.end(JSON.stringify({reply:"Error: "+err.message}))}
     });return;
   }
