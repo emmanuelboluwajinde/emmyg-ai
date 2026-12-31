@@ -72,10 +72,28 @@ let currentUser=null,lastSaved='';
 async function loadChats(){let q=await sb.from('chats').select('data').eq('user_id',currentUser.id).maybeSingle();if(q.data&&Array.isArray(q.data.data)&&q.data.data.length){history=q.data.data;chat.innerHTML='';history.forEach(m=>add(m.text,m.role=='user'?'user':'bot'));lastSaved=JSON.stringify(history)}}
 async function saveChats(){if(!currentUser)return;let cur=JSON.stringify(history);if(cur==lastSaved)return;lastSaved=cur;await sb.from('chats').upsert({user_id:currentUser.id,data:history})}
 setInterval(saveChats,3000);
-async function showApp(user){currentUser=user;loginEl.style.display='none';let nm=user.email;if(user.user_metadata&&user.user_metadata.name)nm=user.user_metadata.name;welcomeEl.textContent='Hello '+nm+', I am EMMY AI. Ask me anything, or upload an image.';await loadChats()}
+async function showApp(user){currentUser=user;loginEl.style.display='none';let nm=localStorage.getItem('emmyName')||user.email;welcomeEl.textContent='Hello '+nm+', I am EMMY AI. Ask me anything, or upload an image.';await loadChats()}
 sb.auth.getSession().then(r=>{if(r.data.session)showApp(r.data.session.user);else loginEl.style.display='flex'});
-document.getElementById('switch').onclick=()=>{signUpMode=!signUpMode;document.getElementById('name').style.display=signUpMode?'block':'none';document.getElementById('signin').textContent=signUpMode?'Create Account':'Sign In';document.getElementById('subtitle').textContent=signUpMode?'CREATE YOUR ACCOUNT':'SIGN IN TO CONTINUE';document.getElementById('switch').textContent=signUpMode?'Already have an account? Sign in':'New here? Create account'};
-document.getElementById('signin').onclick=async()=>{let name=document.getElementById('name').value.trim();let email=document.getElementById('email').value.trim();let pass=document.getElementById('pass').value;if(!email.includes('@')||pass.length<6){alert('Enter a correct email and a password of 6 characters or more');return}let r;if(signUpMode){if(!name){alert('Enter your name');return}let meta={};meta.name=name;r=await sb.auth.signUp({email:email,password:pass,options:{data:[STRIPPED] wrong. Try again.');return}showApp(r.data.session.user)};
+document.getElementById('switch').onclick=()=>{
+signUpMode=!signUpMode;
+document.getElementById('name').style.display=signUpMode?'block':'none';
+document.getElementById('signin').textContent=signUpMode?'Create Account':'Sign In';
+document.getElementById('subtitle').textContent=signUpMode?'CREATE YOUR ACCOUNT':'SIGN IN TO CONTINUE';
+document.getElementById('switch').textContent=signUpMode?'Already have an account? Sign in':'New here? Create account';
+};
+document.getElementById('signin').onclick=async()=>{
+let name=document.getElementById('name').value.trim();
+let email=document.getElementById('email').value.trim();
+let pass=document.getElementById('pass').value;
+if(!email.includes('@')||pass.length<6){alert('Enter correct email and password of 6 or more');return}
+if(name)localStorage.setItem('emmyName',name);
+let r;
+if(signUpMode){r=await sb.auth.signUp({email:email,password:pass})}
+else{r=await sb.auth.signInWithPassword({email:email,password:pass})}
+if(r.error){alert(r.error.message);return}
+if(!r.data.session){alert('Account created. Now sign in.');return}
+showApp(r.data.session.user);
+};
 document.getElementById('logout').onclick=async()=>{await saveChats();await sb.auth.signOut();location.reload()};
 f.onsubmit=async e=>{e.preventDefault();let text=i.value.trim();if(!text&&!imageData)return;if(!text)text='Describe this image';
 let sendImg=imageData,sendType=imageType;
