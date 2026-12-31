@@ -10,45 +10,70 @@ const html = `<!DOCTYPE html>
 <style>
 *{margin:0;box-sizing:border-box;font-family:Arial}
 body{background:#050a1f;color:#fff;height:100vh;display:flex;flex-direction:column}
-header{text-align:center;padding:20px}h1{color:#38bdf8;letter-spacing:3px}
+header{text-align:center;padding:20px;position:relative}h1{color:#38bdf8;letter-spacing:3px}
 p{color:#94a3b8;font-size:12px;letter-spacing:2px}
+#logout{position:absolute;right:12px;top:18px;background:#334155;color:#fff;border:0;padding:8px 12px;border-radius:20px;font-size:12px}
+#login{position:fixed;inset:0;background:#050a1f;display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}
+.card{width:100%;max-width:360px;background:#0f172a;padding:28px;border-radius:22px;text-align:center}
+.card h2{color:#38bdf8;letter-spacing:2px;margin-bottom:6px}
+.card input{width:100%;padding:14px;margin-top:12px;border-radius:14px;border:1px solid #334155;background:#020617;color:#fff}
+.card button{width:100%;padding:14px;margin-top:16px;border:0;border-radius:14px;background:#7c3aed;color:#fff;font-weight:bold;font-size:16px}
 #chat{flex:1;overflow:auto;padding:15px;display:flex;flex-direction:column;gap:10px}
 .msg{max-width:80%;padding:12px;border-radius:18px;white-space:pre-wrap;word-wrap:break-word}
 .user{align-self:flex-end;background:#2563eb}.bot{align-self:flex-start;background:#1e293b}
 .msg img{max-width:100%;border-radius:12px;margin-bottom:8px}
+.dl{display:inline-block;margin-top:8px;background:#22c55e;color:#fff;padding:8px 14px;border-radius:20px;text-decoration:none;font-weight:bold;font-size:14px}
 #preview{display:none;padding:10px 15px;background:#0f172a}
 #preview img{height:70px;border-radius:10px}
 #preview button{background:#ef4444;color:#fff;border:0;border-radius:50%;width:28px;height:28px;margin-left:8px}
 form{display:flex;gap:8px;padding:15px;background:#0f172a;align-items:center}
-input[type=text]{flex:1;padding:14px;border-radius:25px;border:1px solid #334155;background:#020617;color:#fff}
-button{padding:0 18px;height:48px;border:0;border-radius:25px;background:#38bdf8;font-weight:bold}
-#plus{width:48px;padding:0;font-size:24px;background:#7c3aed;color:#fff}
+#msg{flex:1;padding:14px;border-radius:25px;border:1px solid #334155;background:#020617;color:#fff;min-width:0}
+form button{padding:0 18px;height:48px;border:0;border-radius:25px;background:#38bdf8;font-weight:bold}
+#plus,#mic,#voice{width:48px;padding:0;font-size:20px;background:#7c3aed;color:#fff;flex-shrink:0}
+#voice.off{background:#334155}
 </style></head><body>
-<header><h1>EMMY AI</h1><p>POWERING THE FUTURE</p></header>
-<div id="chat"><div class="msg bot">Hello, I am EMMY AI. Ask me anything, or upload an image 📸</div></div>
+<div id="login"><div class="card">
+<h2>EMMY AI</h2><p>SIGN IN TO CONTINUE</p>
+<input id="name" placeholder="Your name">
+<input id="email" type="email" placeholder="Email address">
+<input id="pass" type="password" placeholder="Password">
+<button id="signin">Sign In</button>
+</div></div>
+<header><h1>EMMY AI</h1><p>POWERING THE FUTURE</p><button id="logout">Logout</button></header>
+<div id="chat"><div class="msg bot" id="welcome">Hello, I am EMMY AI. Ask me anything, or upload an image 📸</div></div>
 <div id="preview"><img id="pimg"><button type="button" id="remove">×</button></div>
 <form id="f">
 <button type="button" id="plus">+</button>
 <input type="file" id="file" accept="image/*" hidden>
-<input type="text" id="i" placeholder="Message EMMY AI...">
+<input type="text" id="msg" placeholder="Message EMMY AI...">
+<button type="button" id="mic">🎤</button>
+<button type="button" id="voice" class="off">🔇</button>
 <button>Send</button>
 </form>
 <script>
-const chat=document.getElementById('chat'),f=document.getElementById('f'),i=document.getElementById('i');
+const chat=document.getElementById('chat'),f=document.getElementById('f'),i=document.getElementById('msg');
 const file=document.getElementById('file'),preview=document.getElementById('preview'),pimg=document.getElementById('pimg');
-let imageData=null,imageType=null,lastImage=null,lastType=null,history=[];
+let imageData=null,imageType=null,lastImage=null,lastType=null,history=[],voiceOn=false;
+let saved=localStorage.getItem('emmyUser');
+if(saved){document.getElementById('login').style.display='none';document.getElementById('welcome').textContent='Hello '+JSON.parse(saved).name+', I am EMMY AI. Ask me anything, or upload an image 📸'}
+document.getElementById('signin').onclick=()=>{let name=document.getElementById('name').value.trim(),email=document.getElementById('email').value.trim(),pass=document.getElementById('pass').value;if(!name||!email.includes('@')||pass.length<4){alert('Enter name, correct email, password 4+');return}localStorage.setItem('emmyUser',JSON.stringify({name:name,email:email}));document.getElementById('login').style.display='none';document.getElementById('welcome').textContent='Hello '+name+', I am EMMY AI. Ask me anything, or upload an image 📸'};
+document.getElementById('logout').onclick=()=>{localStorage.removeItem('emmyUser');location.reload()};
 document.getElementById('plus').onclick=()=>file.click();
+document.getElementById('voice').onclick=e=>{voiceOn=!voiceOn;e.target.textContent=voiceOn?'🔊':'🔇';e.target.className=voiceOn?'':'off';if(!voiceOn)speechSynthesis.cancel()};
+document.getElementById('mic').onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){alert('Voice input no work for this browser, try Chrome');return}let rec=new SR();rec.lang='en-NG';rec.onresult=e=>{i.value=e.results[0][0].transcript};rec.start()};
+function speak(t){if(!voiceOn)return;speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(t.replace(/[*#]/g,''));u.lang='en-NG';speechSynthesis.speak(u)}
 file.onchange=()=>{let img=file.files[0];if(!img)return;let r=new FileReader();r.onload=()=>{let im=new Image();im.onload=()=>{let s=Math.min(1,512/Math.max(im.width,im.height));let c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);imageType='image/jpeg';imageData=c.toDataURL('image/jpeg',0.85);pimg.src=imageData;preview.style.display='block'};im.src=r.result};r.readAsDataURL(img)};
 document.getElementById('remove').onclick=()=>{imageData=null;file.value='';preview.style.display='none'};
 function add(t,w,img){let d=document.createElement('div');d.className='msg '+w;if(img){let im=document.createElement('img');im.src=img;d.appendChild(im)}let s=document.createElement('div');s.textContent=t;d.appendChild(s);chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return {box:d,text:s}}
+function addDownload(box,img){let a=document.createElement('a');a.className='dl';a.href=img;a.download='emmy-ai-image.jpg';a.textContent='⬇ Download Edited Pic';box.appendChild(a)}
 f.onsubmit=async e=>{e.preventDefault();let text=i.value.trim();if(!text&&!imageData)return;if(!text)text='Describe this image';
 let sendImg=imageData,sendType=imageType;
 if(sendImg){lastImage=sendImg;lastType=sendType}
 else if(lastImage && /\b(image|picture|photo|background|change|edit|remove|add|make|it|this|that)\b/i.test(text)){sendImg=lastImage;sendType=lastType}
 add(text,'user',imageData);i.value='';imageData=null;file.value='';preview.style.display='none';let load=add('Thinking...','bot');
 try{let r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,history:history,image:sendImg?sendImg.split(',')[1]:null,mimeType:sendType})});
-let data=await r.json();load.text.textContent=data.reply||'Done';
-if(data.image){let im=document.createElement('img');im.src=data.image;load.box.prepend(im);lastImage=data.image;lastType=data.image.split(';')[0].split(':')[1];chat.scrollTop=chat.scrollHeight}
+let data=await r.json();load.text.textContent=data.reply||'Done';speak(data.reply||'Done');
+if(data.image){let im=document.createElement('img');im.src=data.image;load.box.prepend(im);addDownload(load.box,data.image);lastImage=data.image;lastType=data.image.split(';')[0].split(':')[1];chat.scrollTop=chat.scrollHeight}
 history.push({role:'user',text:text});history.push({role:'model',text:data.reply||'I edited the image.'});history=history.slice(-20);
 }catch(err){load.text.textContent='Error: '+err.message}};
 </script></body></html>`;
@@ -110,7 +135,8 @@ http.createServer((req,res)=>{
         if(!API_KEY)return res.end(JSON.stringify({reply:"Add GEMINI_API_KEY for Render first."}));
         let contents=(history||[]).slice(-20).map(h=>({role:h.role==="model"?"model":"user",parts:[{text:h.text}]}));
         let parts=[{text:text}];
-                if (image) { parts.push({ inline_data: { mime_type: mimeType || "image/jpeg", data: image } }); }        contents.push({ role: "user", parts: parts });
+        if (image) { parts.push({ inline_data: { mime_type: mimeType || "image/jpeg", data: image } }); }
+        contents.push({ role: "user", parts: parts });
         let r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + API_KEY,{
           method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:contents})
         });
