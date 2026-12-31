@@ -69,7 +69,7 @@ http.createServer((req,res)=>{
         const {message,image,mimeType,history}=JSON.parse(body);
         const text=message||"Describe this image";
         const wantsEdit=/\b(edit|change|remove|replace|add|make|turn|background|draw|generate|create image)\b/i.test(text);
-        const model=(wantsEdit&&(image||/draw|generate|create image/i.test(text)))?"gemini-3.1-flash-image":let model = isImageEdit ? "gemini-2.5-flash-image":"gemini-3.5-flash-lite";
+        const model=(wantsEdit&&(image||/draw|generate|create image/i.test(text)))?"gemini-2.5-flash-image":"gemini-3.5-flash-lite";
         let contents=[];
         if(model==="gemini-3.5-flash-lite"){
           contents=(history||[]).slice(-20).map(h=>({role:h.role==="model"?"model":"user",parts:[{text:h.text}]}));
