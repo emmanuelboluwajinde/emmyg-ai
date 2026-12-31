@@ -108,6 +108,7 @@ history.push({role:'user',text:text});history.push({role:'model',text:data.reply
 }catch(err){load.text.textContent='Error: '+err.message}};
 </script>
 <script>(function(s){s.dataset.zone='12612241',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
+<script>(function(s){s.dataset.zone='12612430',s.src='https://al5sm.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
 </body></html>`;
 const manifest = JSON.stringify({name:"EmmyG AI",short_name:"EmmyG",start_url:"/",display:"standalone",background_color:"#050a1f",theme_color:"#7c3aed",icons:[{src:"/icon.svg",sizes:"any",type:"image/svg+xml",purpose:"any"}]});
 const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="20" fill="#7c3aed"/><text x="50" y="68" font-size="55" text-anchor="middle" fill="#ffffff">E</text></svg>`;
