@@ -112,4 +112,17 @@ http.createServer((req,res)=>{
         if(!API_KEY)return res.end(JSON.stringify({reply:"Add GEMINI_API_KEY for Render first."}));
         let contents=(history||[]).slice(-20).map(h=>({role:h.role==="model"?"model":"user",parts:[{text:h.text}]}));
         let parts=[{text}];
-        if(image)parts.push({inline_data:{mime_type:mimeType||"image/jpeg",data:image}});
+                if(image)parts.push({inline_data:{mime_type:mimeType||"image/jpeg",data:[STRIPPED]
+        contents.push({role:"user",parts});
+        let r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${API_KEY}`,{
+          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents})
+        });
+        let data=await r.json();
+        let outParts=data.candidates?.[0]?.content?.parts||[];
+        let reply=outParts.map(p=>p.text||"").join("")||data.error?.message||"No reply from Gemini";
+        res.end(JSON.stringify({reply,image:null}));
+      }catch(err){res.end(JSON.stringify({reply:"Error: "+err.message}))}
+    });return;
+  }
+  res.writeHead(200,{"Content-Type":"text/html"});res.end(html);
+}).listen(PORT,()=>console.log("EMMY AI running"));
