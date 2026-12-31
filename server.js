@@ -39,13 +39,13 @@ const chat=document.getElementById('chat'),f=document.getElementById('f'),i=docu
 const file=document.getElementById('file'),preview=document.getElementById('preview'),pimg=document.getElementById('pimg');
 let imageData=null,imageType=null,lastImage=null,lastType=null,history=[];
 document.getElementById('plus').onclick=()=>file.click();
-file.onchange=()=>{let img=file.files[0];if(!img)return;imageType=img.type;let r=new FileReader();r.onload=()=>{imageData=r.result;pimg.src=r.result;preview.style.display='block'};r.readAsDataURL(img)};
+file.onchange=()=>{let img=file.files[0];if(!img)return;let r=new FileReader();r.onload=()=>{let im=new Image();im.onload=()=>{let s=Math.min(1,768/Math.max(im.width,im.height));let c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);imageType='image/jpeg';imageData=c.toDataURL('image/jpeg',0.82);pimg.src=imageData;preview.style.display='block'};im.src=r.result};r.readAsDataURL(img)};
 document.getElementById('remove').onclick=()=>{imageData=null;file.value='';preview.style.display='none'};
 function add(t,w,img){let d=document.createElement('div');d.className='msg '+w;if(img){let im=document.createElement('img');im.src=img;d.appendChild(im)}let s=document.createElement('div');s.textContent=t;d.appendChild(s);chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return {box:d,text:s}}
 f.onsubmit=async e=>{e.preventDefault();let text=i.value.trim();if(!text&&!imageData)return;if(!text)text='Describe this image';
 let sendImg=imageData,sendType=imageType;
 if(sendImg){lastImage=sendImg;lastType=sendType}
-else if(lastImage && /image|picture|photo|background|change|edit|remove|add|make|am|it|this|that/i.test(text)){sendImg=lastImage;sendType=lastType}
+else if(lastImage && /\b(image|picture|photo|background|change|edit|remove|add|make|it|this|that)\b/i.test(text)){sendImg=lastImage;sendType=lastType}
 add(text,'user',imageData);i.value='';imageData=null;file.value='';preview.style.display='none';let load=add('Thinking...','bot');
 try{let r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,history:history,image:sendImg?sendImg.split(',')[1]:null,mimeType:sendType})});
 let data=await r.json();load.text.textContent=data.reply||'Done';
@@ -101,7 +101,7 @@ http.createServer((req,res)=>{
         if(!API_KEY)return res.end(JSON.stringify({reply:"Add GEMINI_API_KEY for Render first."}));
         let contents=(history||[]).slice(-20).map(h=>({role:h.role==="model"?"model":"user",parts:[{text:h.text}]}));
         let parts=[{text}];
-        if(image)parts.push({inline_data:{mime_type:mimeType||"image/jpeg",data:image}});
+        if(image)parts.push({inline_data:{mime_type:mimeType||"image/jpeg",data:[STRIPPED]
         contents.push({role:"user",parts});
         let r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${API_KEY}`,{
           method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents})
