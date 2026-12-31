@@ -75,7 +75,7 @@ http.createServer((req,res)=>{
           contents=(history||[]).slice(-20).map(h=>({role:h.role==="model"?"model":"user",parts:[{text:h.text}]}));
         }
         let parts=[{text}];
-        if(image)parts.push({inline_data:{mime_type:mimeType||"image/jpeg",data:[STRIPPED]
+        if(image)parts.push({inline_data:{mime_type:mimeType||"image/jpeg",data:image}});
         contents.push({role:"user",parts});
         let payload={contents};
         if(model.includes("image"))payload.generationConfig={responseModalities:["TEXT","IMAGE"]};
