@@ -51,14 +51,12 @@ form button{padding:0 14px;height:48px;border:0;border-radius:25px;background:#3
 <button type="button" id="voice" class="off">Voice Off</button>
 <button>Send</button>
 </form>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const chat=document.getElementById('chat'),f=document.getElementById('f'),i=document.getElementById('msg');
 const file=document.getElementById('file'),preview=document.getElementById('preview'),pimg=document.getElementById('pimg');
+const loginEl=document.getElementById('login'),welcomeEl=document.getElementById('welcome');
 let imageData=null,imageType=null,lastImage=null,lastType=null,history=[],voiceOn=false;
-let saved=localStorage.getItem('emmyUser');
-if(saved){document.getElementById('login').style.display='none';document.getElementById('welcome').textContent='Hello '+JSON.parse(saved).name+', I am EMMY AI. Ask me anything, or upload an image.'}
-document.getElementById('signin').onclick=()=>{let name=document.getElementById('name').value.trim(),email=document.getElementById('email').value.trim(),pass=document.getElementById('pass').value;if(!name||!email.includes('@')||pass.length<4){alert('Enter your name, a correct email, and a password of 4 characters or more');return}localStorage.setItem('emmyUser',JSON.stringify({name:name,email:email}));document.getElementById('login').style.display='none';document.getElementById('welcome').textContent='Hello '+name+', I am EMMY AI. Ask me anything, or upload an image.'};
-document.getElementById('logout').onclick=()=>{localStorage.removeItem('emmyUser');location.reload()};
 document.getElementById('plus').onclick=()=>file.click();
 document.getElementById('voice').onclick=e=>{voiceOn=!voiceOn;e.target.textContent=voiceOn?'Voice On':'Voice Off';e.target.className=voiceOn?'':'off';if(!voiceOn)speechSynthesis.cancel()};
 document.getElementById('mic').onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){alert('Voice input does not work in this browser. Please try Chrome.');return}let rec=new SR();rec.lang='en-NG';rec.onresult=e=>{i.value=e.results[0][0].transcript};rec.start()};
@@ -67,15 +65,24 @@ file.onchange=()=>{let img=file.files[0];if(!img)return;let r=new FileReader();r
 document.getElementById('remove').onclick=()=>{imageData=null;file.value='';preview.style.display='none'};
 function add(t,w,img){let d=document.createElement('div');d.className='msg '+w;if(img){let im=document.createElement('img');im.src=img;d.appendChild(im)}let s=document.createElement('div');s.textContent=t;d.appendChild(s);chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return {box:d,text:s}}
 function addDownload(box,img){let a=document.createElement('a');a.className='dl';a.href=img;a.download='emmy-ai-image.jpg';a.textContent='Download Edited Pic';box.appendChild(a)}
+const sb=supabase.createClient('https://rhxhqevrqrnnietrazua.supabase.co','sb_publishable_I9ZFEII-71aVa-L1Nwm73A_GAzkcRe7');
+let currentUser=null,lastSaved='';
+async function loadChats(){let q=await sb.from('chats').select('data').eq('user_id',currentUser.id).maybeSingle();if(q.data&&Array.isArray(q.data.data)&&q.data.data.length){history=q.data.data;chat.innerHTML='';history.forEach(m=>add(m.text,m.role=='user'?'user':'bot'));lastSaved=JSON.stringify(history)}}
+async function saveChats(){if(!currentUser)return;let cur=JSON.stringify(history);if(cur==lastSaved)return;lastSaved=cur;await sb.from('chats').upsert({user_id:currentUser.id,data:history,[STRIPPED] Date().toISOString()})}
+setInterval(saveChats,3000);
+async function showApp(user){currentUser=user;loginEl.style.display='none';let nm=(user.user_metadata&&user.user_metadata.name)||user.email;welcomeEl.textContent='Hello '+nm+', I am EMMY AI. Ask me anything, or upload an image.';await loadChats()}
+sb.auth.getSession().then(r=>{if(r.data.session)showApp(r.data.session.user);else loginEl.style.display='flex'});
+document.getElementById('signin').onclick=async()=>{let name=document.getElementById('name').value.trim(),email=document.getElementById('email').value.trim(),pass=document.getElementById('pass').value;if(!email.includes('@')||pass.length<6){alert('Enter a correct email and a password of 6 characters or more');return}let r=await sb.auth.signInWithPassword({email:email,password:pass});if(r.error){r=await sb.auth.signUp({email:email,password:pass,options:{data:{name:name}}});if(r.error){alert(r.error.message);return}if(r.data.user&&r.data.user.identities&&r.data.user.identities.length==0){alert('Wrong password for this email');return}if(!r.data.session){alert('Account created. Check your email to confirm, then sign in again.');return}}showApp(r.data.session.user)};
+document.getElementById('logout').onclick=async()=>{await saveChats();await sb.auth.signOut();location.reload()};
 f.onsubmit=async e=>{e.preventDefault();let text=i.value.trim();if(!text&&!imageData)return;if(!text)text='Describe this image';
 let sendImg=imageData,sendType=imageType;
 if(sendImg){lastImage=sendImg;lastType=sendType}
 else if(lastImage && /\b(image|picture|photo|background|change|edit|remove|add|make|it|this|that)\b/i.test(text)){sendImg=lastImage;sendType=lastType}
 add(text,'user',imageData);i.value='';imageData=null;file.value='';preview.style.display='none';let load=add('Thinking...','bot');
-try{let r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,history:history,image:sendImg?sendImg.split(',')[1]:null,mimeType:sendType})});
+try{let r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,history:history.slice(-20),image:sendImg?sendImg.split(',')[1]:null,mimeType:sendType})});
 let data=await r.json();load.text.textContent=data.reply||'Done';speak(data.reply||'Done');
 if(data.image){let im=document.createElement('img');im.src=data.image;load.box.prepend(im);addDownload(load.box,data.image);lastImage=data.image;lastType=data.image.split(';')[0].split(':')[1];chat.scrollTop=chat.scrollHeight}
-history.push({role:'user',text:text});history.push({role:'model',text:data.reply||'I edited the image.'});history=history.slice(-20);
+history.push({role:'user',text:text});history.push({role:'model',text:data.reply||'I edited the image.'});history=history.slice(-200);saveChats();
 }catch(err){load.text.textContent='Error: '+err.message}};
 </script></body></html>`;
 const manifest = JSON.stringify({name:"EmmyG AI",short_name:"EmmyG",start_url:"/",display:"standalone",background_color:"#050a1f",theme_color:"#7c3aed",icons:[{src:"/icon.svg",sizes:"any",type:"image/svg+xml",purpose:"any"}]});
