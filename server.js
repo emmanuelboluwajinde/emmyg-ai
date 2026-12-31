@@ -39,7 +39,7 @@ const chat=document.getElementById('chat'),f=document.getElementById('f'),i=docu
 const file=document.getElementById('file'),preview=document.getElementById('preview'),pimg=document.getElementById('pimg');
 let imageData=null,imageType=null,lastImage=null,lastType=null,history=[];
 document.getElementById('plus').onclick=()=>file.click();
-file.onchange=()=>{let img=file.files[0];if(!img)return;let r=new FileReader();r.onload=()=>{let im=new Image();im.onload=()=>{let s=Math.min(1,768/Math.max(im.width,im.height));let c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);imageType='image/jpeg';imageData=c.toDataURL('image/jpeg',0.82);pimg.src=imageData;preview.style.display='block'};im.src=r.result};r.readAsDataURL(img)};
+file.onchange=()=>{let img=file.files[0];if(!img)return;let r=new FileReader();r.onload=()=>{let im=new Image();im.onload=()=>{let s=Math.min(1,512/Math.max(im.width,im.height));let c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);imageType='image/jpeg';imageData=c.toDataURL('image/jpeg',0.85);pimg.src=imageData;preview.style.display='block'};im.src=r.result};r.readAsDataURL(img)};
 document.getElementById('remove').onclick=()=>{imageData=null;file.value='';preview.style.display='none'};
 function add(t,w,img){let d=document.createElement('div');d.className='msg '+w;if(img){let im=document.createElement('img');im.src=img;d.appendChild(im)}let s=document.createElement('div');s.textContent=t;d.appendChild(s);chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return {box:d,text:s}}
 f.onsubmit=async e=>{e.preventDefault();let text=i.value.trim();if(!text&&!imageData)return;if(!text)text='Describe this image';
@@ -63,15 +63,26 @@ async function cloudflareImage(prompt, image) {
   if (!id || !token) throw new Error("Add CF_ACCOUNT_ID and CF_API_TOKEN for Render");
   const fresh = /\b(draw|generate|create image)\b/i.test(prompt);
   if (image && !fresh) {
-    const bytes = Array.from(Buffer.from(image, "base64"));
-    const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${id}/ai/run/@cf/runwayml/stable-diffusion-v1-5-img2img`, {
+    const form = new FormData();
+    form.append("prompt", prompt + ". Keep the same person, face, clothes and text, only do the requested change.");
+    form.append("input_image_0", new Blob([Buffer.from(image, "base64")], { type: "image/jpeg" }), "image.jpg");
+    form.append("width", "768");
+    form.append("height", "768");
+    const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${id}/ai/run/@cf/black-forest-labs/flux-2-klein-4b`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt, image: bytes, strength: 0.65, num_steps: 20, guidance: 7.5 })
+      headers: { Authorization: `Bearer ${token}` },
+      body: form
     });
+    const type = r.headers.get("content-type") || "";
     if (!r.ok) throw new Error("Cloudflare: " + (await r.text()).slice(0, 300));
+    if (type.includes("json")) {
+      const data = await r.json();
+      const img = data.result?.image || data.image;
+      if (!img) throw new Error("Cloudflare: " + JSON.stringify(data).slice(0, 300));
+      return img.startsWith("data:") ? img : "data:image/jpeg;base64," + img;
+    }
     const buf = Buffer.from(await r.arrayBuffer());
-    return "data:image/png;base64," + buf.toString("base64");
+    return `data:${type.split(";")[0] || "image/png"};base64,` + buf.toString("base64");
   }
   const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${id}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
     method: "POST",
@@ -101,17 +112,4 @@ http.createServer((req,res)=>{
         if(!API_KEY)return res.end(JSON.stringify({reply:"Add GEMINI_API_KEY for Render first."}));
         let contents=(history||[]).slice(-20).map(h=>({role:h.role==="model"?"model":"user",parts:[{text:h.text}]}));
         let parts=[{text}];
-        if(image)parts.push({inline_data:{mime_type:mimeType||"image/jpeg",data:[STRIPPED]
-        contents.push({role:"user",parts});
-        let r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${API_KEY}`,{
-          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents})
-        });
-        let data=await r.json();
-        let outParts=data.candidates?.[0]?.content?.parts||[];
-        let reply=outParts.map(p=>p.text||"").join("")||data.error?.message||"No reply from Gemini";
-        res.end(JSON.stringify({reply,image:null}));
-      }catch(err){res.end(JSON.stringify({reply:"Error: "+err.message}))}
-    });return;
-  }
-  res.writeHead(200,{"Content-Type":"text/html"});res.end(html);
-}).listen(PORT,()=>console.log("EMMY AI running"));
+        if(image)parts.push({inline
