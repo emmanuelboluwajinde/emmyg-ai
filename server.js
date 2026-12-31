@@ -112,4 +112,4 @@ http.createServer((req,res)=>{
         if(!API_KEY)return res.end(JSON.stringify({reply:"Add GEMINI_API_KEY for Render first."}));
         let contents=(history||[]).slice(-20).map(h=>({role:h.role==="model"?"model":"user",parts:[{text:h.text}]}));
         let parts=[{text}];
-        if(image)parts.push({inline
+        if(image)parts.push({inline_data:{mime_type:mimeType||"image/jpeg",data:image}});
